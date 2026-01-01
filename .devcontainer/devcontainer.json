@@ -1,8 +1,7 @@
 {
   "name": "My Podcast Station",
-  "image": "node:24-alpine",
-  "features": {
-    "ghcr.io/devcontainers/features/git:1": {}
+  "build": {
+    "dockerfile": "Dockerfile"
   },
   "containerEnv": {
     "NODE_ENV": "development"
@@ -30,7 +29,9 @@
         },
         "[typescript]": {
           "editor.defaultFormatter": "esbenp.prettier-vscode"
-        }
+        },
+        "python.defaultInterpreterPath": "/usr/bin/python3",
+        "python.linting.enabled": false
       }
     }
   },
