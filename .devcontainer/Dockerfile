@@ -6,7 +6,8 @@ RUN apk add --no-cache \
   git \
   curl \
   build-base \
-  python3
+  python3 \
+  jq
 
 WORKDIR /workspace
 

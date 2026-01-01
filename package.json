@@ -13,19 +13,20 @@
     "format:check": "prettier --check ."
   },
   "dependencies": {
-    "nuxt": "^3.x",
     "@nuxt/ui": "^2.x",
-    "music-metadata": "^8.x"
+    "music-metadata": "^8.x",
+    "nuxt": "^3.x"
   },
   "devDependencies": {
     "@nuxt/devtools": "latest",
-    "typescript": "^5.x",
-    "eslint": "^8.x",
-    "eslint-plugin-vue": "^9.x",
+    "@types/node": "^25.0.3",
     "@typescript-eslint/eslint-plugin": "^7.x",
     "@typescript-eslint/parser": "^7.x",
+    "eslint": "^8.x",
+    "eslint-plugin-vue": "^9.x",
     "prettier": "^3.x",
-    "tailwindcss": "^3.x"
+    "tailwindcss": "^3.x",
+    "typescript": "^5.x"
   },
   "engines": {
     "node": ">=24.0.0",
