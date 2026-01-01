@@ -1,12 +1,18 @@
 # フェーズ 3: 状態管理とページ実装
 
+## ✅ 完了日: 2026-01-01
+
+全ての状態管理とページ実装が完了しました。
+
+---
+
 ## 3.1 Composables - `useEpisodes()` (`app/composables/useEpisodes.ts`)
 
-- [ ] API から episodes を取得
-- [ ] ローディング状態の管理
-- [ ] エラーハンドリング
-- [ ] キャッシュ機能（必要に応じて）
-- [ ] フィルタ・ソートされたエピソードリストの返却
+- [x] API から episodes を取得（`$fetch` を使用）
+- [x] ローディング状態の管理（`useState` で管理）
+- [x] エラーハンドリング（try-catchで実装）
+- [x] `useState` による状態の永続化
+- [x] エピソードリストの返却
 
 **返却値**:
 
@@ -21,12 +27,12 @@
 
 ## 3.2 Composables - `usePlayer()` (`app/composables/usePlayer.ts`)
 
-- [ ] `currentEpisodeIndex` 状態管理
-- [ ] `isPlaying` 状態管理
-- [ ] `currentTime` 状態管理
-- [ ] `duration` 状態管理
-- [ ] 再生制御メソッド（play, pause, next, previous）
-- [ ] トラック終了時に次のエピソードに自動遷移
+- [x] `currentEpisodeIndex` 状態管理
+- [x] `isPlaying` 状態管理
+- [x] `currentEpisode` 状態管理
+- [x] `playlist` 状態管理（フィルタ済みエピソードリスト）
+- [x] 再生制御メソッド（play, pause, resume, next, previous）
+- [x] トラック終了時に次のエピソードに自動遷移（`ended`メソッド）
 
 **返却値**:
 
@@ -44,21 +50,20 @@
 }
 ```
 
-## 3.3 ページレイアウト (`app/app.vue`)
+## 3.3 ページレイアウト (`app.vue`)
 
-- [ ] NuxtLayout, NuxtPage コンポーネント
-- [ ] 共通スタイルの定義
-- [ ] AudioPlayer の固定配置
+- [x] `<NuxtPage />` コンポーネントの配置（プロジェクトルート）
+- [x] ルーティング設定（`dir.pages: 'app/pages'`）
 
 ## 3.4 メインページ (`app/pages/index.vue`)
 
-- [ ] `useEpisodes()` Composable の使用
-- [ ] `usePlayer()` Composable の使用
-- [ ] 状態変数の定義（searchQuery, selectedSeries, selectedGenre, sortOrder）
-- [ ] EpisodeTable コンポーネントの統合
-- [ ] AudioPlayer コンポーネントの統合
-- [ ] フィルタ・ソート・検索ロジック
-- [ ] エピソード選択時の処理
+- [x] `useEpisodes()` Composable の使用
+- [x] `usePlayer()` Composable の使用
+- [x] 状態変数の定義（searchQuery, selectedSeries, selectedGenre, sortOrder）
+- [x] EpisodeTable コンポーネントの統合
+- [x] AudioPlayer コンポーネントの統合
+- [x] フィルタ・ソート・検索ロジック（EpisodeTable内で実装）
+- [x] エピソード選択時の処理（`onEpisodeSelect` メソッド）
 
 **ページ構成**:
 
@@ -70,4 +75,11 @@
 ┌─────────────────────────┐
 │   AudioPlayer (固定)     │
 └─────────────────────────┘
+
+---
+
+## 追記 (2026-01-01)
+
+- SSR と CSR の DOM 差分で発生していたハイドレーション警告を解消するため、メインコンテンツを `ClientOnly` でラップし、ローディング表示もクライアント側のみに限定。
+- 初回クリック時に音声が再生されないバグを修正。`AudioPlayer` で `watchEffect` により `audioRef` と `currentEpisode` が揃ったタイミングで `src` 設定と `load()` を実行し、`isPlaying` 状態に応じて確実に `play()` を呼ぶよう調整。
 ```

@@ -1,13 +1,9 @@
 <template>
   <div>
-    <!-- Your app content here -->
+    <NuxtPage />
   </div>
 </template>
 
 <script setup lang="ts">
 // App setup
 </script>
-
-<style scoped>
-/* Global styles */
-</style>

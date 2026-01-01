@@ -9,79 +9,132 @@ import { writeFileSync, mkdirSync } from 'fs';
 import { dirname } from 'path';
 
 /**
- * Create ID3v2.4 tag buffer
- * Simplified format for testing
+ * Create ID3v2.3 tag buffer
+ * More compatible format for music-metadata library
  */
-function createId3v2Tag(title, artist, album, date, comment) {
-  // ID3v2.4 header: "ID3" + version + flags + size
-  const header = Buffer.alloc(10);
-  header.write('ID3', 0, 'ascii');
-  header[3] = 0x04; // Major version
-  header[4] = 0x00; // Revision
-  header[5] = 0x00; // Flags
+function createId3v2Tag(title, artist, album, year, genre, comment, date) {
+  const frames = [];
 
-  // Simplified tag size (max 256 bytes total for testing)
-  const tagSize = 200;
-  header[6] = 0x00;
-  header[7] = 0x00;
-  header[8] = 0x01;
-  header[9] = 0x40; // Sync-safe size encoding
-
-  // Create frames
-  const frames = Buffer.alloc(tagSize);
-  let frameOffset = 0;
-
-  // Helper: Create text frame
+  /**
+   * Add text information frame
+   * @param {string} frameId - 4-character frame ID
+   * @param {string} text - Frame content
+   */
   function addTextFrame(frameId, text) {
-    if (frameOffset + 10 + text.length > tagSize) return;
-    frames.write(frameId, frameOffset, 'ascii');
-    frameOffset += 4;
-    const frameSize = text.length + 2; // encoding + text
-    frames[frameOffset++] = 0x00;
-    frames[frameOffset++] = 0x00;
-    frames[frameOffset++] = frameSize;
-    frames[frameOffset++] = 0x00; // flags
-    frames[frameOffset++] = 0x00; // encoding (ISO-8859-1)
-    frames.write(text, frameOffset, 'ascii');
-    frameOffset += text.length;
+    if (!text) return;
+
+    const textBuffer = Buffer.from(text, 'utf8');
+    const frameSize = 1 + textBuffer.length; // encoding byte + text
+
+    const frame = Buffer.alloc(10 + frameSize);
+    frame.write(frameId, 0, 4, 'ascii');
+    // Frame size (big-endian, excluding header)
+    frame.writeUInt32BE(frameSize, 4);
+    // Flags
+    frame.writeUInt16BE(0x0000, 8);
+    // Text encoding (0x03 = UTF-8)
+    frame[10] = 0x03;
+    // Text content
+    textBuffer.copy(frame, 11);
+
+    frames.push(frame);
   }
 
-  // Add frames
-  if (title) addTextFrame('TIT2', title);
-  if (artist) addTextFrame('TPE1', artist);
-  if (album) addTextFrame('TALB', album);
-  if (date) addTextFrame('TDRC', date);
-  if (comment) addTextFrame('COMM', comment);
+  /**
+   * Add COMM frame (Comment)
+   * Special structure: encoding + language + short description + text
+   */
+  function addCommentFrame(text) {
+    if (!text) return;
 
-  return Buffer.concat([header, frames]);
+    const textBuffer = Buffer.from(text, 'utf8');
+    const frameSize = 1 + 3 + 1 + textBuffer.length; // encoding + lang + null + text
+
+    const frame = Buffer.alloc(10 + frameSize);
+    frame.write('COMM', 0, 4, 'ascii');
+    frame.writeUInt32BE(frameSize, 4);
+    frame.writeUInt16BE(0x0000, 8);
+    frame[10] = 0x03; // UTF-8 encoding
+    frame.write('eng', 11, 3, 'ascii'); // Language
+    frame[14] = 0x00; // Empty short description (null-terminated)
+    textBuffer.copy(frame, 15);
+
+    frames.push(frame);
+  }
+
+  // Add standard text frames
+  addTextFrame('TIT2', title); // Title
+  addTextFrame('TPE1', artist); // Artist
+  addTextFrame('TALB', album); // Album (Series)
+  addTextFrame('TYER', year); // Year
+  addTextFrame('TCON', genre); // Genre
+  addTextFrame('TDRC', date); // Recording date (works with ID3v2.3/2.4)
+  addCommentFrame(comment); // Comment (URL)
+
+  // Calculate total tag size
+  const framesBuffer = Buffer.concat(frames);
+  const totalSize = framesBuffer.length;
+
+  // ID3v2.3 header
+  const header = Buffer.alloc(10);
+  header.write('ID3', 0, 3, 'ascii');
+  header[3] = 0x03; // Major version (ID3v2.3)
+  header[4] = 0x00; // Revision
+  header[5] = 0x00; // Flags
+  // Size as sync-safe integer (7 bits per byte)
+  header[6] = (totalSize >> 21) & 0x7f;
+  header[7] = (totalSize >> 14) & 0x7f;
+  header[8] = (totalSize >> 7) & 0x7f;
+  header[9] = totalSize & 0x7f;
+
+  return Buffer.concat([header, framesBuffer]);
 }
 
 /**
  * Create MP3 file with ID3v2 tag
  */
 function createMp3WithId3(filepath, metadata, durationSeconds = 2) {
-  // Create ID3v2 tag
+  // Create ID3v2.3 tag
   const id3Buffer = createId3v2Tag(
     metadata.title,
     metadata.artist,
     metadata.album,
-    metadata.date,
-    metadata.comment
+    metadata.year,
+    metadata.genre,
+    metadata.comment,
+    metadata.date
   );
 
-  // Create MP3 frames
-  const frameSize = 420;
+  // Create valid MP3 frames (MPEG-1 Layer III, 44.1kHz, 128kbps)
+  // Each frame is 417 bytes for 128kbps @ 44.1kHz
+  const frameSize = 417;
   const frameCount = Math.ceil((durationSeconds * 44100) / 1152);
   const mp3Buffer = Buffer.alloc(frameSize * frameCount);
 
   for (let i = 0; i < frameCount; i++) {
     const frameOffset = i * frameSize;
+
+    // MP3 Frame Header (4 bytes)
+    // Sync word (11 bits): 0xFFE
     mp3Buffer[frameOffset] = 0xff;
-    mp3Buffer[frameOffset + 1] = 0xfa;
-    mp3Buffer[frameOffset + 2] = 0x10;
+    // Version: MPEG-1 (11), Layer: III (01), No CRC (1)
+    // 0xFB = 11111011
+    mp3Buffer[frameOffset + 1] = 0xfb;
+    // Bitrate: 128kbps (1001), Sample rate: 44.1kHz (00), No padding (0), Private (0)
+    // 0x90 = 10010000
+    mp3Buffer[frameOffset + 2] = 0x90;
+    // Channel: Stereo (00), Mode ext (00), Copyright (0), Original (0), Emphasis (00)
+    // 0x00
     mp3Buffer[frameOffset + 3] = 0x00;
-    for (let j = 4; j < frameSize; j++) {
-      mp3Buffer[frameOffset + j] = Math.floor(Math.random() * 256);
+
+    // Side info (32 bytes for MPEG-1 stereo)
+    for (let j = 4; j < 36; j++) {
+      mp3Buffer[frameOffset + j] = 0x00;
+    }
+
+    // Main data (silence - all zeros)
+    for (let j = 36; j < frameSize; j++) {
+      mp3Buffer[frameOffset + j] = 0x00;
     }
   }
 
@@ -102,6 +155,8 @@ const testFiles = [
       title: 'Episode 001: Getting Started',
       artist: 'John Doe',
       album: 'My Podcast Series',
+      year: '2024',
+      genre: 'Tech',
       date: '2024-01-15',
       comment: 'https://example.com/episode-001',
     },
@@ -113,6 +168,8 @@ const testFiles = [
       title: 'Episode 002: Advanced Topics',
       artist: 'John Doe',
       album: 'My Podcast Series',
+      year: '2024',
+      genre: 'Tech',
       date: '2024-01-22',
       comment: 'https://example.com/episode-002',
     },
@@ -122,8 +179,10 @@ const testFiles = [
     path: '/data/2024/01/episode-003.mp3',
     metadata: {
       title: 'Episode 003: Q&A Session',
-      artist: 'John Doe',
+      artist: 'Jane Smith',
       album: 'My Podcast Series',
+      year: '2024',
+      genre: 'Education',
       date: '2024-01-29',
       comment: 'https://example.com/episode-003',
     },
@@ -135,6 +194,8 @@ const testFiles = [
       title: 'Episode 004: Best Practices',
       artist: 'Jane Smith',
       album: 'Tech Talk Series',
+      year: '2024',
+      genre: 'Programming',
       date: '2024-02-05',
       comment: 'https://example.com/episode-004',
     },
@@ -144,8 +205,10 @@ const testFiles = [
     path: '/data/2024/02/episode-005.mp3',
     metadata: {
       title: 'Episode 005: Future Trends',
-      artist: 'Jane Smith',
+      artist: 'John Doe',
       album: 'Tech Talk Series',
+      year: '2024',
+      genre: 'Tech',
       date: '2024-02-12',
       comment: 'https://example.com/episode-005',
     },
