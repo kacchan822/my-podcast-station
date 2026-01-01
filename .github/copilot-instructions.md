@@ -1,5 +1,7 @@
 # My Podcast Station - AI Agent Instructions
 
+**Language**: Always output answers and comments in Japanese.
+
 ## Project Overview
 
 A self-hosted podcast playback web application built with **Nuxt 3 (SSR)**, **TypeScript**, and **Node.js** for personal use, running in **Docker**.
