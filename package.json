@@ -1,0 +1,34 @@
+{
+  "name": "my-podcast-station",
+  "version": "0.1.0",
+  "description": "Self-hosted podcast playback web application",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "nuxt dev",
+    "build": "nuxt build",
+    "preview": "nuxt preview",
+    "lint": "eslint . --ext .ts,.tsx,.vue",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "dependencies": {
+    "nuxt": "^3.x",
+    "@nuxt/ui": "^2.x",
+    "music-metadata": "^8.x"
+  },
+  "devDependencies": {
+    "@nuxt/devtools": "latest",
+    "typescript": "^5.x",
+    "eslint": "^9.x",
+    "eslint-plugin-vue": "^9.x",
+    "@typescript-eslint/eslint-plugin": "^7.x",
+    "@typescript-eslint/parser": "^7.x",
+    "prettier": "^3.x",
+    "tailwindcss": "^3.x"
+  },
+  "engines": {
+    "node": ">=24.0.0",
+    "npm": ">=10.0.0"
+  }
+}
