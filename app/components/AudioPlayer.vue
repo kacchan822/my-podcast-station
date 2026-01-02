@@ -16,7 +16,10 @@ interface Emits {
   (e: 'timeupdate', currentTime: number, duration: number): void;
 }
 
-const props = defineProps<Props>();
+const props = withDefaults(defineProps<Props>(), {
+  currentEpisode: null,
+  isPlaying: false,
+});
 const emit = defineEmits<Emits>();
 
 const audioRef = ref<HTMLAudioElement | null>(null);

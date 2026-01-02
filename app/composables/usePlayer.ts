@@ -51,6 +51,15 @@ export const usePlayer = () => {
     next();
   };
 
+  const syncPlaylist = (episodeList: Episode[]) => {
+    playlist.value = episodeList;
+    if (currentEpisode.value) {
+      currentIndex.value = episodeList.findIndex(
+        ep => ep.filepath === currentEpisode.value?.filepath
+      );
+    }
+  };
+
   return {
     currentEpisode,
     isPlaying,
@@ -60,5 +69,6 @@ export const usePlayer = () => {
     next,
     previous,
     ended,
+    syncPlaylist,
   };
 };

@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue';
+import { ref, computed, watch } from 'vue';
 import type { Episode } from '~/server/types';
 
 // Composables
 const { episodes, loading, error } = useEpisodes();
-const { currentEpisode, isPlaying, play, pause, resume, next, previous, ended } = usePlayer();
+const { currentEpisode, isPlaying, play, pause, resume, next, previous, ended, syncPlaylist } =
+  usePlayer();
 
 // SSR時はローディング表示を抑止してハイドレーション差分を防ぐ
 const showLoading = computed(() => import.meta.client && loading.value);
@@ -14,10 +15,27 @@ const searchQuery = ref('');
 const selectedSeries = ref<string | null>(null);
 const selectedGenre = ref<string | null>(null);
 const sortOrder = ref<'asc' | 'desc'>('desc');
+const PAGE_SIZE = 10;
+const visibleCount = ref(PAGE_SIZE);
 
 // エピソードが選択されたら再生
-const onEpisodeSelect = (episode: Episode) => {
-  play(episode, episodes.value);
+const onEpisodeSelect = (payload: { episode: Episode; playlist: Episode[] }) => {
+  play(payload.episode, payload.playlist);
+};
+
+const resetVisibleCount = () => {
+  visibleCount.value = PAGE_SIZE;
+};
+
+watch([searchQuery, selectedSeries, selectedGenre, sortOrder], () => {
+  resetVisibleCount();
+});
+
+const loadMore = (playlist?: Episode[]) => {
+  visibleCount.value += PAGE_SIZE;
+  if (playlist) {
+    syncPlaylist(playlist);
+  }
 };
 
 // プレイヤーのイベントハンドラ
@@ -39,6 +57,9 @@ const onPrevious = () => {
 
 const onEnded = () => {
   ended();
+
+  // 再生で末尾まで到達した場合は追加ロード
+  loadMore();
 };
 </script>
 
@@ -76,10 +97,12 @@ const onEnded = () => {
           :selected-series="selectedSeries"
           :selected-genre="selectedGenre"
           :sort-order="sortOrder"
+          :visible-count="visibleCount"
           @update:search-query="searchQuery = $event"
           @update:selected-series="selectedSeries = $event"
           @update:selected-genre="selectedGenre = $event"
           @update:sort-order="sortOrder = $event"
+          @load-more="loadMore"
           @select="onEpisodeSelect"
         />
 

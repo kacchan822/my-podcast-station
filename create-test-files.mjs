@@ -148,73 +148,86 @@ function createMp3WithId3(filepath, metadata, durationSeconds = 2) {
 // Test data
 console.log('Creating test MP3 files with ID3 tags...\n');
 
-const testFiles = [
-  {
-    path: '/data/2024/01/episode-001.mp3',
-    metadata: {
-      title: 'Episode 001: Getting Started',
-      artist: 'John Doe',
-      album: 'My Podcast Series',
-      year: '2024',
-      genre: 'Tech',
-      date: '2024-01-15',
-      comment: 'https://example.com/episode-001',
-    },
-    duration: 3,
-  },
-  {
-    path: '/data/2024/01/episode-002.mp3',
-    metadata: {
-      title: 'Episode 002: Advanced Topics',
-      artist: 'John Doe',
-      album: 'My Podcast Series',
-      year: '2024',
-      genre: 'Tech',
-      date: '2024-01-22',
-      comment: 'https://example.com/episode-002',
-    },
-    duration: 4,
-  },
-  {
-    path: '/data/2024/01/episode-003.mp3',
-    metadata: {
-      title: 'Episode 003: Q&A Session',
-      artist: 'Jane Smith',
-      album: 'My Podcast Series',
-      year: '2024',
-      genre: 'Education',
-      date: '2024-01-29',
-      comment: 'https://example.com/episode-003',
-    },
-    duration: 2,
-  },
-  {
-    path: '/data/2024/02/episode-004.mp3',
-    metadata: {
-      title: 'Episode 004: Best Practices',
-      artist: 'Jane Smith',
-      album: 'Tech Talk Series',
-      year: '2024',
-      genre: 'Programming',
-      date: '2024-02-05',
-      comment: 'https://example.com/episode-004',
-    },
-    duration: 3,
-  },
-  {
-    path: '/data/2024/02/episode-005.mp3',
-    metadata: {
-      title: 'Episode 005: Future Trends',
-      artist: 'John Doe',
-      album: 'Tech Talk Series',
-      year: '2024',
-      genre: 'Tech',
-      date: '2024-02-12',
-      comment: 'https://example.com/episode-005',
-    },
-    duration: 2,
-  },
+const TOPICS = [
+  'Getting Started',
+  'Advanced Topics',
+  'Q&A Session',
+  'Best Practices',
+  'Future Trends',
+  'Refactoring 101',
+  'Testing Basics',
+  'CI/CD Pipelines',
+  'Observability',
+  'Frontend Perf',
+  'Accessibility',
+  'Security Basics',
+  'Threat Modeling',
+  'Data Modeling',
+  'Query Tuning',
+  'Caching 101',
+  'API Rate Limits',
+  'Edge Computing',
+  'AI Trends',
+  'Prompt Design',
+  'Mobile Perf',
+  'Design Systems',
+  'Logging Deep Dive',
+  'Tracing Basics',
+  'Postmortems',
 ];
+
+const SERIES = [
+  'My Podcast Series',
+  'Tech Talk Series',
+  'Quality Matters',
+  'UX Weekly',
+  'Backend Bistro',
+  'Future Now',
+  'Ops Corner',
+  'Blue Team Notes',
+];
+const GENRES = [
+  'Tech',
+  'Programming',
+  'Testing',
+  'DevOps',
+  'Frontend',
+  'Security',
+  'Database',
+  'AI',
+  'Performance',
+  'Education',
+];
+const ARTISTS = ['John Doe', 'Jane Smith'];
+const DURATIONS = [60, 70, 75, 85, 90, 95, 100, 105, 110, 115, 120, 130, 140, 150, 160, 170, 180];
+
+const pad = (num, size = 3) => String(num).padStart(size, '0');
+const padMonth = num => String(num).padStart(2, '0');
+
+const testFiles = Array.from({ length: 100 }, (_, idx) => {
+  const episodeNo = idx + 1;
+  const month = (idx % 12) + 1;
+  const day = ((idx % 28) + 1).toString().padStart(2, '0');
+  const topic = TOPICS[idx % TOPICS.length];
+  const series = SERIES[idx % SERIES.length];
+  const genre = GENRES[idx % GENRES.length];
+  const artist = ARTISTS[idx % ARTISTS.length];
+  const duration = DURATIONS[idx % DURATIONS.length];
+
+  return {
+    path: `/data/2024/${padMonth(month)}/episode-${pad(episodeNo)}.mp3`,
+    metadata: {
+      title: `Episode ${pad(episodeNo)}: ${topic}`,
+      artist,
+      album: series,
+      year: '2024',
+      genre,
+      date: `2024-${padMonth(month)}-${day}`,
+      comment: `https://example.com/episode-${pad(episodeNo)}`,
+    },
+    duration,
+  };
+});
 
 testFiles.forEach(({ path, metadata, duration }) => {
   createMp3WithId3(path, metadata, duration);

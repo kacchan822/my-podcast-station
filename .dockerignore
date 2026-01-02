@@ -1,0 +1,14 @@
+.git
+node_modules
+.output
+.nuxt
+.cache
+.nitro
+coverage
+Dockerfile*
+docker-compose.yml
+*.log
+*.tmp
+.idea
+.vscode
+.env

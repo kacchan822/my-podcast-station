@@ -1,5 +1,7 @@
 import { stat } from 'fs/promises';
 import { createReadStream } from 'fs';
+import { randomUUID } from 'crypto';
+import { isError } from 'h3';
 
 import {
   validatePathTraversal,
@@ -35,6 +37,8 @@ function parseRangeHeader(rangeHeader: string, fileSize: number): RangeRequest |
 }
 
 export default defineEventHandler(async event => {
+  const requestId = randomUUID();
+
   try {
     // Get path from event context (catch-all route returns full matched path)
     const path = event.context.params?.path || '';
@@ -44,34 +48,60 @@ export default defineEventHandler(async event => {
         statusCode: 400,
         statusMessage: 'Bad Request',
         message: 'Path is required',
+        data: { code: 'AUDIO_PATH_REQUIRED', requestId },
       });
     }
+
+    console.info('[audio][request]', {
+      id: requestId,
+      url: event.node.req.url,
+      method: event.node.req.method,
+      path,
+    });
 
     // Validate path (prevent traversal attacks)
     const validatedPath = validatePathTraversal(path);
     if (!validatedPath) {
+      console.warn('[audio][security]', {
+        id: requestId,
+        reason: 'path_validation_failed',
+        path,
+      });
       throw createError({
         statusCode: 403,
         statusMessage: 'Forbidden',
         message: 'Access denied',
+        data: { code: 'AUDIO_PATH_FORBIDDEN', requestId },
       });
     }
 
     // Check if file is a symbolic link
     if (await isSymbolicLink(validatedPath)) {
+      console.warn('[audio][security]', {
+        id: requestId,
+        reason: 'symlink',
+        path: validatedPath,
+      });
       throw createError({
         statusCode: 403,
         statusMessage: 'Forbidden',
         message: 'Symlinks are not allowed',
+        data: { code: 'AUDIO_SYMLINK_FORBIDDEN', requestId },
       });
     }
 
     // Validate file extension
     if (!validateFileExtension(validatedPath)) {
+      console.warn('[audio][security]', {
+        id: requestId,
+        reason: 'invalid_extension',
+        path: validatedPath,
+      });
       throw createError({
         statusCode: 403,
         statusMessage: 'Forbidden',
         message: 'Invalid file type',
+        data: { code: 'AUDIO_INVALID_EXTENSION', requestId },
       });
     }
 
@@ -82,6 +112,7 @@ export default defineEventHandler(async event => {
         statusCode: 403,
         statusMessage: 'Forbidden',
         message: 'Not a file',
+        data: { code: 'AUDIO_NOT_A_FILE', requestId },
       });
     }
 
@@ -100,6 +131,14 @@ export default defineEventHandler(async event => {
       if (range) {
         const { start, end } = range;
         const contentLength = end - start + 1;
+
+        console.info('[audio][range]', {
+          id: requestId,
+          path: validatedPath,
+          start,
+          end,
+          size: fileSize,
+        });
 
         // Send 206 Partial Content
         event.node.res.statusCode = 206;
@@ -127,7 +166,14 @@ export default defineEventHandler(async event => {
       stream.on('end', resolve);
     });
   } catch (error) {
-    console.error('Error in audio streaming:', error);
-    throw error;
+    console.error('[audio][error]', { id: requestId, error });
+    throw isError(error)
+      ? error
+      : createError({
+          statusCode: 500,
+          statusMessage: 'Internal Server Error',
+          message: '音声ストリーミングに失敗しました。',
+          data: { code: 'AUDIO_STREAM_ERROR', requestId },
+        });
   }
 });

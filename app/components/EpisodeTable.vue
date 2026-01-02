@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref, onMounted, onBeforeUnmount, watch } from 'vue';
 import type { Episode } from '~/server/types';
 
 interface Props {
@@ -8,6 +8,7 @@ interface Props {
   selectedSeries?: string | null;
   selectedGenre?: string | null;
   sortOrder?: 'asc' | 'desc';
+  visibleCount?: number;
 }
 
 interface Emits {
@@ -15,7 +16,8 @@ interface Emits {
   (e: 'update:selectedSeries', value: string | null): void;
   (e: 'update:selectedGenre', value: string | null): void;
   (e: 'update:sortOrder', value: 'asc' | 'desc'): void;
-  (e: 'select', episode: Episode): void;
+  (e: 'load-more'): void;
+  (e: 'select', payload: { episode: Episode; playlist: Episode[] }): void;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -23,9 +25,26 @@ const props = withDefaults(defineProps<Props>(), {
   selectedSeries: null,
   selectedGenre: null,
   sortOrder: 'desc',
+  visibleCount: 10,
 });
 
 const emit = defineEmits<Emits>();
+
+const loadMoreRef = ref<HTMLElement | null>(null);
+let observer: IntersectionObserver | null = null;
+const isRequestingMore = ref(false);
+
+const observeSentinel = () => {
+  if (observer && loadMoreRef.value && hasMore.value) {
+    observer.observe(loadMoreRef.value);
+  }
+};
+
+const unobserveSentinel = () => {
+  if (observer && loadMoreRef.value) {
+    observer.unobserve(loadMoreRef.value);
+  }
+};
 
 // ユニークなシリーズリスト
 const seriesOptions = computed(() => {
@@ -69,6 +88,9 @@ const filteredEpisodes = computed(() => {
   return result;
 });
 
+const visibleEpisodes = computed(() => filteredEpisodes.value.slice(0, props.visibleCount));
+const hasMore = computed(() => filteredEpisodes.value.length > props.visibleCount);
+
 // テーブルの列定義
 const columns = [
   {
@@ -100,13 +122,44 @@ const columns = [
 
 // 行クリック
 const onRowClick = (episode: Episode) => {
-  emit('select', episode);
+  emit('select', { episode, playlist: filteredEpisodes.value });
 };
 
 // ソート順の切り替え
 const toggleSortOrder = () => {
   emit('update:sortOrder', props.sortOrder === 'asc' ? 'desc' : 'asc');
 };
+
+onMounted(() => {
+  observer = new IntersectionObserver(
+    entries => {
+      if (entries.some(entry => entry.isIntersecting) && hasMore.value && !isRequestingMore.value) {
+        isRequestingMore.value = true;
+        emit('load-more');
+        unobserveSentinel();
+      }
+    },
+    { rootMargin: '200px' }
+  );
+
+  observeSentinel();
+});
+
+onBeforeUnmount(() => {
+  if (observer) {
+    observer.disconnect();
+  }
+});
+
+watch(
+  () => props.visibleCount,
+  () => {
+    // 親で件数が増えたら次のリクエストを許可
+    isRequestingMore.value = false;
+    // 新しい件数が反映されたら、まだ残りがある場合のみ再監視
+    observeSentinel();
+  }
+);
 </script>
 
 <template>
@@ -152,10 +205,12 @@ const toggleSortOrder = () => {
     </div>
 
     <!-- 結果件数 -->
-    <div class="text-sm text-gray-500">{{ filteredEpisodes.length }}件のエピソード</div>
+    <div class="text-sm text-gray-500">
+      {{ visibleEpisodes.length }} / {{ filteredEpisodes.length }} 件表示
+    </div>
 
     <!-- テーブル -->
-    <UTable :rows="filteredEpisodes" :columns="columns" class="cursor-pointer" @select="onRowClick">
+    <UTable :rows="visibleEpisodes" :columns="columns" class="cursor-pointer" @select="onRowClick">
       <!-- タイトル列 -->
       <template #title-data="{ row }">
         <div class="font-medium text-primary-600 dark:text-primary-400">
@@ -176,5 +231,15 @@ const toggleSortOrder = () => {
         />
       </template>
     </UTable>
+
+    <!-- 無限スクロール用のセントリネル -->
+    <div v-if="hasMore" ref="loadMoreRef" class="h-8" />
+
+    <!-- フォールバック（手動ロード） -->
+    <div v-if="hasMore" class="flex justify-center">
+      <UButton color="gray" variant="ghost" icon="i-heroicons-plus" @click="emit('load-more')">
+        さらに読み込む
+      </UButton>
+    </div>
   </div>
 </template>

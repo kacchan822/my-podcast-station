@@ -9,17 +9,20 @@ Nuxt 3 (SSR) + TypeScript + Node.js で構築された、軽量でプライベ�
 ## ✨ 主な機能
 
 ### 📚 エピソード管理
+
 - **自動スキャン**: `/data` ディレクトリ以下の MP3/M4A ファイルを再帰的に探索
 - **メタデータ抽出**: ID3 タグから自動的にタイトル・シリーズ・ジャンル・公開日を取得
 - **差分更新キャッシュ**: 変更のないファイルは再解析をスキップ（超高速）
 
 ### 🔍 検索・フィルタ・ソート
+
 - **タイトル検索**: リアルタイム検索
 - **シリーズ絞り込み**: Album フィールドをシリーズ名として使用
 - **ジャンル絞り込み**: Genre フィールドで分類
 - **並べ替え**: 公開日の昇順/降順切り替え
 
 ### 🎵 音声再生
+
 - **固定プレイヤー**: 画面下部にプレイヤーを常時表示
 - **シーク対応**: Range Request により、どの位置からでも再生可能
 - **連続再生**: 1 曲終了時に、フィルタ・ソート順に基づいて次の曲を自動再生
@@ -30,6 +33,7 @@ Nuxt 3 (SSR) + TypeScript + Node.js で構築された、軽量でプライベ�
 ## 🚀 セットアップ
 
 ### 前提条件
+
 - **Node.js 24+** （ローカル開発の場合）
 - **Docker & Docker Desktop** （コンテナ実行の場合）
 - **npm 10+**
@@ -87,6 +91,17 @@ docker-compose logs -f
 
 # 停止
 docker-compose down
+```
+
+### テストデータ生成（任意）
+
+```bash
+# 100件のテスト MP3 を作成（/data に書き込み）
+node create-test-files.mjs
+
+# 生成後にブラウザで確認
+docker-compose up -d
+open http://localhost:3000
 ```
 
 ---
@@ -152,27 +167,29 @@ npm run format      # Prettier で自動整形
 
 ## 🔧 技術スタック
 
-| 用途 | 技術 | バージョン |
-|------|------|-----------|
-| フレームワーク | Nuxt 3 | ^3.x |
-| ランタイム | Node.js | 24 LTS |
-| 言語 | TypeScript | ^5.x |
-| UI フレームワーク | Nuxt UI | ^2.x |
-| スタイリング | Tailwind CSS | (via Nuxt UI) |
-| 音声メタデータ | music-metadata | ^8.x |
-| HTTP ユーティリティ | h3 | (via Nuxt) |
+| 用途                | 技術           | バージョン    |
+| ------------------- | -------------- | ------------- |
+| フレームワーク      | Nuxt 3         | ^3.x          |
+| ランタイム          | Node.js        | 24 LTS        |
+| 言語                | TypeScript     | ^5.x          |
+| UI フレームワーク   | Nuxt UI        | ^2.x          |
+| スタイリング        | Tailwind CSS   | (via Nuxt UI) |
+| 音声メタデータ      | music-metadata | ^8.x          |
+| HTTP ユーティリティ | h3             | (via Nuxt)    |
 
 ---
 
 ## 📖 詳細ドキュメント
 
 ### 開発者向け
+
 - **[.github/copilot-instructions.md](.github/copilot-instructions.md)** - AI エージェント向けの詳細な実装仕様書
   - アーキテクチャ設計
   - 実装パターン（差分キャッシュ、ストリーミング、検索機能）
   - セキュリティ考慮事項（パストラバーサル対策など）
 
 ### 開発環境
+
 - **[.devcontainer/README.md](.devcontainer/README.md)** - VS Code Dev Container セットアップガイド
   - クイックスタート
   - トラブルシューティング
@@ -280,6 +297,7 @@ docker run -it -v ./podcast_data:/data node:24-alpine ls -la /data
 ### 新機能開発の例
 
 1. **ブランチ作成**
+
    ```bash
    git checkout -b feature/new-feature
    ```
@@ -289,6 +307,7 @@ docker run -it -v ./podcast_data:/data node:24-alpine ls -la /data
    - HMR でリアルタイム確認
 
 3. **コード整形とテスト**
+
    ```bash
    npm run format
    npm run lint

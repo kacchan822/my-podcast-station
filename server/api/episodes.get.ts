@@ -1,4 +1,7 @@
 import { resolve } from 'path';
+import { randomUUID, createHash } from 'crypto';
+import { createError } from 'h3';
+import type { H3Event } from 'h3';
 import type { Episode } from '../types/index';
 import { scanAudioFiles } from '../utils/file-utils';
 import {
@@ -13,15 +16,51 @@ import { validateFileExtension, isSymbolicLink } from '../utils/validation';
 import { extractMetadata } from '../utils/metadata';
 
 const DATA_DIR = resolve('/data');
+let lastResponseCache: {
+  signature: string;
+  episodes: Episode[];
+} | null = null;
 
-export default defineEventHandler(async (): Promise<Episode[]> => {
+function getRequestId(event: H3Event): string {
+  return (event.context.requestId as string) || randomUUID();
+}
+
+function buildSignature(fileMap: Map<string, number>): string {
+  const hash = createHash('sha1');
+  const entries = [...fileMap.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+  for (const [filepath, mtime] of entries) {
+    hash.update(filepath);
+    hash.update(String(mtime));
+  }
+  return hash.digest('hex');
+}
+
+export default defineEventHandler(async (event): Promise<Episode[]> => {
+  const requestId = getRequestId(event);
+
   try {
-    console.log('Scanning audio files...');
+    console.info('[episodes][request]', {
+      id: requestId,
+      url: event.node.req.url,
+      method: event.node.req.method,
+    });
+
+    console.log(`[episodes][scan][${requestId}] scanning audio files`);
 
     // Scan for audio files
     const files = await scanAudioFiles(DATA_DIR);
     const fileMap = new Map<string, number>(files.map(f => [f.filepath, f.mtime]));
-    console.log(`Found ${files.length} audio files`);
+    console.log(`[episodes][scan][${requestId}] found ${files.length} audio files`);
+
+    const signature = buildSignature(fileMap);
+    if (lastResponseCache && lastResponseCache.signature === signature) {
+      console.info('[episodes][memory-cache-hit]', {
+        id: requestId,
+        signature,
+        count: lastResponseCache.episodes.length,
+      });
+      return lastResponseCache.episodes;
+    }
 
     // Read cache
     const cache = await readCache();
@@ -67,14 +106,21 @@ export default defineEventHandler(async (): Promise<Episode[]> => {
           episodes.push(metadata);
           cacheWasModified = true;
         } catch (error) {
-          console.error(`Failed to process file ${filepath}:`, error);
+          console.error(
+            `[episodes][process][${requestId}] failed to process file ${filepath}:`,
+            error
+          );
           // Continue processing other files
         }
       }
     }
 
     // Log cache statistics
-    console.log(`Cache stats: ${cacheHits.length} hits, ${cacheMisses.length} misses`);
+    console.info('[episodes][cache]', {
+      id: requestId,
+      hits: cacheHits.length,
+      misses: cacheMisses.length,
+    });
 
     // Write cache if modified
     if (cacheWasModified) {
@@ -90,9 +136,21 @@ export default defineEventHandler(async (): Promise<Episode[]> => {
       return bDate - aDate;
     });
 
+    console.info('[episodes][response]', {
+      id: requestId,
+      count: episodes.length,
+    });
+
+    lastResponseCache = { signature, episodes };
+
     return episodes;
   } catch (error) {
-    console.error('Error in episodes API:', error);
-    return [];
+    console.error(`[episodes][error][${requestId}]`, error);
+    throw createError({
+      statusCode: 500,
+      statusMessage: 'Internal Server Error',
+      message: 'エピソードの取得に失敗しました。時間をおいて再度お試しください。',
+      data: { code: 'EPISODES_FETCH_FAILED', requestId },
+    });
   }
 });

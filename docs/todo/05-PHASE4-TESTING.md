@@ -21,10 +21,10 @@
 
 ## 4.4 Docker ビルドとテスト
 
-- [ ] Dockerfile の確認と最適化
-- [ ] docker-compose.yml の確認
+- [x] Dockerfile の確認と最適化（不要ファイル除外の .dockerignore 追加）
+- [x] docker-compose.yml の確認
 - [ ] ローカルでの Docker イメージビルド
-- [ ] テストデータ（MP3 ファイル）の準備
+- [x] テストデータ（MP3 ファイル）の準備（100件生成スクリプト案内）
 - [ ] Docker で起動してブラウザテスト
 
 ## 4.5 ドキュメント整備
