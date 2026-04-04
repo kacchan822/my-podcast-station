@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "@nuxt/ui": "^2.x",
-    "music-metadata": "^8.x",
+    "music-metadata": "^11.x",
     "nuxt": "^3.x"
   },
   "devDependencies": {
